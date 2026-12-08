@@ -1,3 +1,9 @@
+joblib==1.5.1
 pandas==2.2.3
-requests==2.32.3
+plotly==6.2.0
+psycopg[binary]==3.2.6
 pytest==9.2.0
+python-dotenv==1.2.4
+requests==2.32.3
+scikit-learn==1.8.0
+streamlit==1.46.1

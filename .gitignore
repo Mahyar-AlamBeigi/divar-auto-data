@@ -10,3 +10,5 @@ venv/
 
 data/raw/
 data/processed/
+data/analytics/
+logs/

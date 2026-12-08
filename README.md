@@ -67,8 +67,9 @@ The long-term target is to cover passenger-car listings across Greater Tehran an
 |---|---|
 | Python | Core development |
 | Pandas | Data processing and transformation |
+| PostgreSQL 17 (`psycopg`) | Raw, processed, and historical price storage |
 | Requests | API communication |
-| CSV | Raw and processed data storage |
+| CSV | Optional partitioned raw and processed export |
 | Pytest | Automated testing |
 | Git & GitHub | Version control |
 
@@ -126,15 +127,16 @@ The transformation layer currently supports:
 
 Raw data is preserved separately from processed data.
 
-### 4. Processed Data Storage
+### 4. Processed Data & PostgreSQL Storage
 
-Standardized records are consolidated into:
+Standardized records can be persisted to PostgreSQL (default, `STORAGE_BACKEND=postgres`) and/or consolidated CSV (`data/processed/listings.csv`):
 
-```text
-data/processed/listings.csv
-```
+- `raw_listings`: Raw scraped listings with `first_seen_at` and `last_seen_at` tracking.
+- `listings`: Standardized vehicle records with typed numeric columns and query indexes.
+- `listing_price_history`: Historical price changes recorded per listing observation.
+- `pipeline_runs`: Execution metadata and counts for each pipeline run.
 
-The processed storage module writes the output through a temporary file before replacing the destination file.
+The processed CSV storage module writes the output through a temporary file before replacing the destination file.
 
 ### 5. Testing
 
@@ -230,19 +232,72 @@ source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
-### 4. Run tests
+### 4. Configure environment variables
+
+Copy `.env.example` to `.env` and adjust connection settings if needed:
+
+```powershell
+Copy-Item .env.example .env
+```
+
+To start/stop the local PostgreSQL cluster:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/postgres_ctl.ps1 start
+```
+
+To backfill existing raw CSV records into PostgreSQL:
+
+```bash
+python scripts/backfill_postgres.py
+```
+
+### 5. Run tests
 
 ```bash
 python -m pytest -v
 ```
 
-### 5. Run the pipeline
+### 6. Run the pipeline (Full Crawl + Live Watch)
 
 ```bash
 python -m src.divar_auto_data.main
 ```
 
-The pipeline connects to the configured Divar API endpoints, collects listings, saves raw data, applies transformations, and generates the processed dataset.
+By default, running the pipeline crawls all available Divar search pages across all origins (`MAX_PAGES` and `TARGET_POSTS` are unlimited) and then stays active, polling for newly posted or price-updated listings and persisting them to PostgreSQL automatically.
+
+To run a single full crawl and exit:
+
+```bash
+python -m src.divar_auto_data.main --once
+```
+
+### 7. Automation, monitoring, analytics, and price recommendation
+
+- **Health monitoring:**
+  ```bash
+  python scripts/monitor_pipeline.py
+  ```
+- **Regression price predictor (CLI):**
+  ```bash
+  python scripts/predict_price.py --brand "پژو" --model "206" --year 1401 --mileage 45000 --body "سالم و بی‌خط و خش" --chassis "سالم و پلمپ"
+  ```
+- **Scheduled execution (Python loop or Windows Task Scheduler):**
+  ```bash
+  python scripts/scheduler.py --interval-minutes 360
+  ```
+  ```powershell
+  powershell -ExecutionPolicy Bypass -File scripts/register_schedule.ps1 -Action register -IntervalHours 6
+  ```
+- **Generate analytics reports (`data/analytics/`):**
+  ```bash
+  python scripts/generate_analytics_report.py
+  ```
+- **Launch interactive dashboard & Power BI views:**
+  ```bash
+  python -m streamlit run dashboard/app.py
+  ```
+  See [dashboard/POWER_BI_GUIDE.md](dashboard/POWER_BI_GUIDE.md) and [dashboard/powerbi_queries.sql](dashboard/powerbi_queries.sql) for connecting Power BI Desktop directly to PostgreSQL.
 
 ---
 
@@ -282,20 +337,20 @@ The current API city configuration and collection limits should not be interpret
 - [ ] Handle inactive and removed listings
 
 ### Phase 4 — Data Storage & History
-- [ ] PostgreSQL integration
-- [ ] Historical price tracking
-- [ ] Database schema and indexing
+- [x] PostgreSQL integration
+- [x] Historical price tracking
+- [x] Database schema and indexing
 
 ### Phase 5 — Automation & Reliability
-- [ ] Scheduled pipeline execution
-- [ ] Retry and error handling
-- [ ] Structured logging
-- [ ] Pipeline monitoring
+- [x] Scheduled pipeline execution
+- [x] Retry and error handling
+- [x] Structured logging
+- [x] Pipeline monitoring
 
 ### Phase 6 — Analytics
-- [ ] Market price analysis
-- [ ] Price trend analysis
-- [ ] Power BI dashboard
+- [x] Market price analysis
+- [x] Price trend analysis
+- [x] Power BI dashboard
 
 ---
 
